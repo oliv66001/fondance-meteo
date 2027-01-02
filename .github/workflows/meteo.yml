@@ -1,0 +1,28 @@
+name: Météo
+on:
+  schedule:
+    - cron: "25 5,11,17,23 * * *"
+    - cron: "25 2,8,14,20 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency: meteo
+jobs:
+  meteo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install eccodes numpy
+      - run: python generer.py .
+      # Un seul commit est gardé : l'historique ne grossit pas.
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add z-*.gz meteo.json
+          git diff --cached --quiet || { git commit --amend -m "Météo du $(date -u +%F\ %Hh)" --reset-author && git push --force; }
+      # Un envoi fait par la tâche ne relance pas toujours Pages : on le demande.
+      - run: gh api -X POST repos/$GITHUB_REPOSITORY/pages/builds
+        env:
+          GH_TOKEN: ${{ github.token }}
